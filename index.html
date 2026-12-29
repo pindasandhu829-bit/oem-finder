@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pa-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OEM Finder</title>
+<meta name="claude:search" content="OEM Finder is a supplier search tool. Type a product name and it searches the web for manufacturers with their contact details and source links. Also a vendor or manufacturer finder, with CSV download.">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1a2420;--mut:#5d6b64;--line:#d8ddd9;--acc:#0b6b50;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#101513;--card:#19211e;--ink:#e7ede9;--mut:#9aaaa2;--line:#2c3833;--acc:#4cc39c;--on:#06140f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+a{color:var(--acc);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<form id="lock" style="max-width:360px;margin:64px auto;padding:0 16px">
+<h1 style="font-size:1.5rem;margin:0">OEM Finder</h1>
+<label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">
+<button>Enter</button>
+<p id="pwmsg" role="alert" style="margin:0"></p>
+</form>
+<main hidden>
+<style>
+h1{margin:0;font-size:1.7rem}.sub{color:var(--mut);margin:4px 0 16px}
+form{display:grid;gap:10px}label{font-size:.85rem;color:var(--mut)}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button{padding:12px 16px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font:600 1rem system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.6}button.alt{background:transparent;color:var(--acc);border:1px solid var(--acc);padding:6px 12px;font-size:.85rem}
+</style>
+<h1>OEM Finder</h1>
+<p class="sub">Product da naam likho, manufacturers de contact labho.</p>
+<form id="f">
+<div><label for="product">Product da naam</label><input id="product" required placeholder="jiven: solar water pump 5 HP"></div>
+<div><label for="place">Country / shehar</label><input id="place" value="India"></div>
+<button id="go">OEM labho</button>
+</form>
+<style>
+#status{margin:14px 0;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+.card h2{margin:0 0 6px;font-size:1.05rem}.card p{margin:3px 0;overflow-wrap:anywhere}.card b{color:var(--mut);font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#links a{display:inline-block;margin:0 14px 8px 0}
+.note{font-size:.85rem;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+</style>
+<p id="status" role="status"></p>
+<div id="results"></div>
+<div class="row"><button type="button" class="alt" id="csv" hidden>CSV download karo</button></div>
+<h3 id="lh" hidden>Hor suppliers ethe vi dekho</h3>
+<div id="links"></div>
+<p class="note">Details web search ton aundiyan han te galat ya purani ho sakdiyan han. Order ya payment ton pehlan company di official website, GST number te phone verify karo. "OEM" hon da daava vi confirm karo.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const FIELDS=[["type","Type"],["phone","Phone"],["email","Email"],["address","Address"],["website","Website"],["source","Source"]];
+let sample=null,downloads=null,rows=[];
+const ready=(async()=>{if(!window.claude?.use)return;[sample,downloads]=await Promise.all([claude.use("sample"),claude.use("downloads")]);})();
+const clean=v=>typeof v==="string"?v.trim():"";
+function el(t,text,cls){const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function link(href,text){const a=el("a",text);a.href=href;a.target="_blank";a.rel="noopener";return a}
+function links(p,place){
+ const q=encodeURIComponent(p),g=encodeURIComponent(p+" OEM manufacturer "+place+" contact");
+ $("links").replaceChildren(link("https://www.google.com/search?q="+g,"Google"),link("https://dir.indiamart.com/search.mp?ss="+q,"IndiaMART"),link("https://www.tradeindia.com/search.html?keyword="+q,"TradeIndia"));
+ $("lh").hidden=false;
+}
+function render(){
+ $("results").replaceChildren(...rows.map((r,i)=>{
+  const c=el("div","","card");c.append(el("h2",(i+1)+". "+r.name));
+  for(const [k,label] of FIELDS){
+   const p=el("p");p.append(el("b",label+": "));
+   const v=r[k];
+   if((k==="website"||k==="source")&&/^https?:\/\//.test(v))p.append(link(v,v));else p.append(v||"Nahi milya");
+   c.append(p);
+  }
+  const b=el("button","Copy karo","alt");b.type="button";
+  b.onclick=async()=>{try{await navigator.clipboard.writeText([r.name,...FIELDS.map(([k,l])=>l+": "+(r[k]||"-"))].join("\n"));b.textContent="Copy ho gaya"}catch{b.textContent="Copy nahi hoya, text select karo"}};
+  const w=el("div","","row");w.append(b);c.append(w);return c;
+ }));
+ $("csv").hidden=!(rows.length&&downloads);
+}
+$("f").onsubmit=async e=>{
+ e.preventDefault();
+ const product=$("product").value.trim(),place=$("place").value.trim()||"India";
+ if(!product)return;
+ $("go").disabled=true;rows=[];render();links(product,place);
+ $("status").textContent="Web te labh reha haan... 1-2 minute lagg sakde han.";
+ try{
+  await ready;
+  const lim=sample?await sample.limits():null;
+  if(!lim?.webSearch){$("status").textContent="Is view vich live search available nahi. Page nu claude.ai te sign in karke kholo, ya thalle wale links varto.";return}
+  const out=await sample.json(
+`Search the web for original equipment manufacturers of the product below, located in or supplying to the given place. Find at least 6 distinct companies if possible, preferring actual manufacturers over traders and resellers, and check official contact pages.
+Product: ${JSON.stringify(product)}
+Place: ${JSON.stringify(place)}
+Rules: use only details that appear in your search results. Never guess or construct a phone number, email, address or URL; use "" when not found. Return fewer companies rather than inventing any.
+Reply with JSON only: {"oems":[{"name":"","type":"Manufacturer, or Trader/unconfirmed","phone":"","email":"","address":"","website":"","source":"URL where the contact details were found"}]}`,
+   {webSearch:true,cache:false});
+  rows=(Array.isArray(out?.oems)?out.oems:[]).filter(o=>clean(o?.name)).map(o=>Object.fromEntries(["name",...FIELDS.map(f=>f[0])].map(k=>[k,clean(o[k])])));
+  render();
+  $("status").textContent=rows.length>=5?rows.length+" companies milian.":rows.length?"Sirf "+rows.length+" companies milian. Product da naam hor saaf likho ya thalle wale links dekho.":"Koi company nahi mili. Naam English vich likh ke dubara try karo.";
+ }catch(err){
+  $("status").textContent=err?.code==="rate_limited"?"Limit poori ho gayi. Thodi der baad try karo.":err?.code==="not_granted"?"Search di permission nahi mili.":"Search poori nahi hoyi. Dubara try karo.";
+ }finally{$("go").disabled=false}
+};
+$("csv").onclick=async()=>{
+ const esc=v=>'"'+(/^[=+\-@\t\r]/.test(v)?"'":"")+v.replace(/"/g,'""')+'"';
+ const keys=["name",...FIELDS.map(f=>f[0])];
+ const data="\ufeff"+[keys,...rows.map(r=>keys.map(k=>r[k]))].map(a=>a.map(esc).join(",")).join("\r\n");
+ try{await downloads.save({filename:"oem-contacts.csv",data})}catch{$("status").textContent="Download nahi hoya."}
+};
+$("lock").onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode($("pw").value));
+  const hex=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(hex!=="72cb5b0f33f2e29e3013c1bdc6210a57d8125d1626e8b7c52a71e004a6deadea"){$("pwmsg").textContent="Galat password.";return}
+  $("pw").value="";$("lock").hidden=true;document.querySelector("main").hidden=false;
+ }catch{$("pwmsg").textContent="Is browser vich password check nahi ho sakya."}
+};
+</script>
+</body>
+</html>
